@@ -1,0 +1,76 @@
+{
+  "platform": "Linux Chromium; 1820s legal synthetic visual clip with licensed recorded camera shutter, not a feature film or iPhone.",
+  "checks": [
+    {
+      "target": 1792.24,
+      "position": 1793.346071875,
+      "peak": 0.7407949566841125,
+      "drift": {
+        "samples": 95,
+        "p50": 6.216462413931367,
+        "p95": 15.313585938317553,
+        "max": 16.510377828170665
+      },
+      "frames": 33,
+      "hard": 0,
+      "requests": 10
+    },
+    {
+      "target": 614.56,
+      "position": 615.6631968749999,
+      "peak": 0.7407949566841125,
+      "drift": {
+        "samples": 143,
+        "p50": 7.886125928962429,
+        "p95": 18.280679932672683,
+        "max": 19.158730812250724
+      },
+      "frames": 32,
+      "hard": 0,
+      "requests": 13
+    },
+    {
+      "target": 75.61,
+      "position": 76.724496875,
+      "peak": 0.851087212562561,
+      "drift": {
+        "samples": 190,
+        "p50": 6.629021153415238,
+        "p95": 17.60259664149544,
+        "max": 19.158730812250724
+      },
+      "frames": 33,
+      "hard": 0,
+      "requests": 16
+    },
+    {
+      "target": 1810.91,
+      "position": 1812.019771875,
+      "peak": 0.851087212562561,
+      "drift": {
+        "samples": 237,
+        "p50": 6.059733740016782,
+        "p95": 16.255536393141202,
+        "max": 19.158730812250724
+      },
+      "frames": 33,
+      "hard": 0,
+      "requests": 16
+    },
+    {
+      "target": 2.1,
+      "position": 3.2127999999999997,
+      "peak": 0.851087212562561,
+      "drift": {
+        "samples": 285,
+        "p50": 6.216462413931367,
+        "p95": 16.229493600490752,
+        "max": 19.158730812250724
+      },
+      "frames": 32,
+      "hard": 0,
+      "requests": 16
+    }
+  ],
+  "codeRevision": "e51db16b0fea78ac1f32daddd10657d96ed5fb57"
+}

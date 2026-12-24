@@ -1,0 +1,202 @@
+{
+  "mp4": {
+    "version": "158.0.8127.0",
+    "checkpoints": [
+      {
+        "position": 2.0075,
+        "mode": "native-video + wasm-pcm",
+        "range206": 7,
+        "pcmRendered": 78592,
+        "peak": 0.8252038359642029,
+        "driftMs": {
+          "samples": 76,
+          "p50": 3.088933065901245,
+          "p95": 12.877649978845218,
+          "max": 13.206810494839349
+        },
+        "ready": 4,
+        "paused": false,
+        "error": null,
+        "frames": 54,
+        "dropped": 0
+      },
+      {
+        "position": 2.6586,
+        "mode": "native-video + wasm-pcm",
+        "range206": 7,
+        "pcmRendered": 103936,
+        "peak": 0.8252038359642029,
+        "driftMs": {
+          "samples": 101,
+          "p50": 5.081640826976042,
+          "p95": 13.206810494839349,
+          "max": 15.496170223042505
+        },
+        "ready": 4,
+        "paused": false,
+        "error": null,
+        "frames": 71,
+        "dropped": 0
+      },
+      {
+        "position": 21.3149,
+        "mode": "native-video + wasm-pcm",
+        "range206": 7,
+        "pcmRendered": 152192,
+        "peak": 0.8333407640457153,
+        "driftMs": {
+          "samples": 148,
+          "p50": 5.841528745865077,
+          "p95": 13.206810494839349,
+          "max": 15.496170223042505
+        },
+        "ready": 4,
+        "paused": false,
+        "error": null,
+        "frames": 33,
+        "dropped": 1
+      },
+      {
+        "position": 6.0161999999999995,
+        "mode": "native-video + wasm-pcm",
+        "range206": 7,
+        "pcmRendered": 225536,
+        "peak": 0.8333407640457153,
+        "driftMs": {
+          "samples": 219,
+          "p50": 6.260467928653313,
+          "p95": 13.363207107161656,
+          "max": 23.31146686976382
+        },
+        "ready": 4,
+        "paused": false,
+        "error": null,
+        "frames": 45,
+        "dropped": 0
+      }
+    ]
+  },
+  "mkv": {
+    "version": "158.0.8127.0",
+    "checkpoints": [
+      {
+        "position": 2.0114,
+        "mode": "native-video + wasm-pcm",
+        "range206": 2,
+        "pcmRendered": 84736,
+        "peak": 0.854469358921051,
+        "driftMs": {
+          "samples": 82,
+          "p50": 3.401871971195014,
+          "p95": 6.839955802755759,
+          "max": 10.36814189205812
+        },
+        "ready": 4,
+        "paused": false,
+        "error": null,
+        "frames": 57,
+        "dropped": 0
+      },
+      {
+        "position": 2.6619,
+        "mode": "native-video + wasm-pcm",
+        "range206": 2,
+        "pcmRendered": 110976,
+        "peak": 0.854469358921051,
+        "driftMs": {
+          "samples": 107,
+          "p50": 3.3999430262766364,
+          "p95": 6.8607268386922104,
+          "max": 10.36814189205812
+        },
+        "ready": 4,
+        "paused": false,
+        "error": null,
+        "frames": 73,
+        "dropped": 0
+      },
+      {
+        "position": 21.312,
+        "mode": "native-video + wasm-pcm",
+        "range206": 4,
+        "pcmRendered": 159232,
+        "peak": 0.854469358921051,
+        "driftMs": {
+          "samples": 155,
+          "p50": 5.1176919306286095,
+          "p95": 18.862968182446593,
+          "max": 23.079018217593728
+        },
+        "ready": 4,
+        "paused": false,
+        "error": null,
+        "frames": 32,
+        "dropped": 0
+      },
+      {
+        "position": 6.0198,
+        "mode": "native-video + wasm-pcm",
+        "range206": 4,
+        "pcmRendered": 223872,
+        "peak": 0.854469358921051,
+        "driftMs": {
+          "samples": 219,
+          "p50": 5.425317609983438,
+          "p95": 18.806103677956543,
+          "max": 26.05600964166843
+        },
+        "ready": 4,
+        "paused": false,
+        "error": null,
+        "frames": 48,
+        "dropped": 0
+      }
+    ]
+  },
+  "stall": {
+    "genuineWaiting": 1,
+    "stalledAt": 9.8722,
+    "recoveredAt": 10.881,
+    "pcmStopped": true,
+    "metrics": {
+      "ScriptDuration": 0.206283,
+      "TaskDuration": 0.795329,
+      "JSHeapUsedSize": 7383856
+    }
+  },
+  "hevc": {
+    "mode": "native-video + wasm-pcm",
+    "source": null,
+    "codec": "hvc1.1.6.L60.90",
+    "audio": "eac3",
+    "audioTracks": [
+      "eac3"
+    ],
+    "audioCodecNative": "",
+    "range206": 7,
+    "segments": 0,
+    "packets": 0,
+    "videoBytes": 0,
+    "pcmDecoded": 0,
+    "pcmRendered": 0,
+    "underFrames": 0,
+    "peak": 0,
+    "hardResyncs": 0,
+    "epochResets": 1,
+    "queueBlocks": 0,
+    "maxQueue": 0,
+    "driftMs": null,
+    "clock": null,
+    "remoteHint": false,
+    "error": "\u041d\u0435\u0442 MSE \u0434\u043b\u044f video/mp4; codecs=\"hvc1.1.6.L60.90\"",
+    "position": 0,
+    "duration": 38,
+    "paused": true,
+    "ready": 0,
+    "contextRate": 44100,
+    "pageHeap": 10000000,
+    "frames": 0,
+    "dropped": 0,
+    "buffered": []
+  }
+}

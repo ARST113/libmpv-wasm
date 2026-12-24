@@ -1,0 +1,479 @@
+{
+  "platform": "Linux Playwright WebKit WPE/GStreamer (Debian 13 build 2026-12-16), NOT Apple Safari/iOS Simulator",
+  "version": "27.2",
+  "results": [
+    {
+      "scenario": {
+        "id": "native-ac3",
+        "file": "test-ac3.mp4",
+        "mode": "auto"
+      },
+      "first": {
+        "mode": "native",
+        "source": null,
+        "codec": "avc1.64000c",
+        "audio": "ac3",
+        "audioTracks": [
+          "ac3"
+        ],
+        "audioCodecNative": "probably",
+        "range206": 1,
+        "segments": 0,
+        "packets": 0,
+        "videoBytes": 0,
+        "pcmDecoded": 0,
+        "pcmRendered": 0,
+        "underFrames": 0,
+        "peak": 0,
+        "hardResyncs": 0,
+        "epochResets": 0,
+        "queueBlocks": 0,
+        "maxQueue": 0,
+        "driftMs": null,
+        "clock": null,
+        "remoteHint": false,
+        "error": null,
+        "position": 2.013346744,
+        "duration": 38,
+        "paused": false,
+        "ready": 4,
+        "contextRate": 44100,
+        "pageHeap": null,
+        "frames": 51,
+        "dropped": 0,
+        "buffered": [
+          [
+            0,
+            38
+          ]
+        ]
+      },
+      "timeout": null,
+      "pause": {
+        "mode": "native",
+        "source": null,
+        "codec": "avc1.64000c",
+        "audio": "ac3",
+        "audioTracks": [
+          "ac3"
+        ],
+        "audioCodecNative": "probably",
+        "range206": 1,
+        "segments": 0,
+        "packets": 0,
+        "videoBytes": 0,
+        "pcmDecoded": 0,
+        "pcmRendered": 0,
+        "underFrames": 0,
+        "peak": 0,
+        "hardResyncs": 0,
+        "epochResets": 0,
+        "queueBlocks": 0,
+        "maxQueue": 0,
+        "driftMs": null,
+        "clock": null,
+        "remoteHint": false,
+        "error": null,
+        "position": 2.049482742,
+        "duration": 38,
+        "paused": true,
+        "ready": 4,
+        "contextRate": 44100,
+        "pageHeap": null,
+        "frames": 52,
+        "dropped": 0,
+        "buffered": [
+          [
+            0,
+            38
+          ]
+        ]
+      }
+    },
+    {
+      "scenario": {
+        "id": "native-eac3",
+        "file": "test-native-eac3.mp4",
+        "mode": "auto"
+      },
+      "first": {
+        "mode": "native-video + wasm-pcm",
+        "source": "ManagedMediaSource",
+        "codec": "avc1.64000c",
+        "audio": "eac3",
+        "audioTracks": [
+          "eac3"
+        ],
+        "audioCodecNative": "",
+        "range206": 6,
+        "segments": 9,
+        "packets": 250,
+        "videoBytes": 308354,
+        "pcmDecoded": 138240,
+        "pcmRendered": 80384,
+        "underFrames": 3072,
+        "peak": 0.8380354046821594,
+        "hardResyncs": 0,
+        "epochResets": 6,
+        "queueBlocks": 25,
+        "maxQueue": 30,
+        "driftMs": {
+          "samples": 78,
+          "p50": 6.455010720300858,
+          "p95": 12.93332715759865,
+          "max": 13.828043840167892
+        },
+        "clock": "getOutputTimestamp",
+        "remoteHint": false,
+        "error": null,
+        "videoMux": "copy STTS/CTTS",
+        "position": 2.014482544,
+        "duration": 38.009,
+        "paused": false,
+        "ready": 4,
+        "contextRate": 44100,
+        "pageHeap": null,
+        "frames": 51,
+        "dropped": 0,
+        "buffered": [
+          [
+            0.0050000000000000044,
+            9.045
+          ]
+        ]
+      },
+      "timeout": null,
+      "pause": {
+        "mode": "native-video + wasm-pcm",
+        "source": "ManagedMediaSource",
+        "codec": "avc1.64000c",
+        "audio": "eac3",
+        "audioTracks": [
+          "eac3"
+        ],
+        "audioCodecNative": "",
+        "range206": 6,
+        "segments": 10,
+        "packets": 251,
+        "videoBytes": 313166,
+        "pcmDecoded": 139776,
+        "pcmRendered": 87040,
+        "underFrames": 3072,
+        "peak": 0.8380354046821594,
+        "hardResyncs": 0,
+        "epochResets": 7,
+        "queueBlocks": 0,
+        "maxQueue": 30,
+        "driftMs": {
+          "samples": 85,
+          "p50": 6.455010720300858,
+          "p95": 12.895159576761017,
+          "max": 13.828043840167892
+        },
+        "clock": "getOutputTimestamp",
+        "remoteHint": false,
+        "error": null,
+        "videoMux": "copy STTS/CTTS",
+        "position": 2.0388271039999997,
+        "duration": 38.009,
+        "paused": true,
+        "ready": 4,
+        "contextRate": 44100,
+        "pageHeap": null,
+        "frames": 52,
+        "dropped": 0,
+        "buffered": [
+          [
+            0.0050000000000000044,
+            10.005
+          ]
+        ]
+      },
+      "seek": {
+        "mode": "native-video + wasm-pcm",
+        "source": "ManagedMediaSource",
+        "codec": "avc1.64000c",
+        "audio": "eac3",
+        "audioTracks": [
+          "eac3"
+        ],
+        "audioCodecNative": "",
+        "range206": 6,
+        "segments": 19,
+        "packets": 498,
+        "videoBytes": 613968,
+        "pcmDecoded": 311808,
+        "pcmRendered": 160256,
+        "underFrames": 3072,
+        "peak": 0.8380354046821594,
+        "hardResyncs": 0,
+        "epochResets": 14,
+        "queueBlocks": 24,
+        "maxQueue": 30,
+        "driftMs": {
+          "samples": 156,
+          "p50": 6.16379798468536,
+          "p95": 13.703361959292003,
+          "max": 17.802104811821096
+        },
+        "clock": "getOutputTimestamp",
+        "remoteHint": false,
+        "error": null,
+        "videoMux": "copy STTS/CTTS",
+        "position": 21.20483127,
+        "duration": 38.009,
+        "paused": false,
+        "ready": 4,
+        "contextRate": 44100,
+        "pageHeap": null,
+        "frames": 25,
+        "dropped": 0,
+        "buffered": [
+          [
+            20.005,
+            29.045
+          ]
+        ]
+      },
+      "back": {
+        "mode": "native-video + wasm-pcm",
+        "source": "ManagedMediaSource",
+        "codec": "avc1.64000c",
+        "audio": "eac3",
+        "audioTracks": [
+          "eac3"
+        ],
+        "audioCodecNative": "",
+        "range206": 6,
+        "segments": 28,
+        "packets": 736,
+        "videoBytes": 904693,
+        "pcmDecoded": 411648,
+        "pcmRendered": 206336,
+        "underFrames": 3072,
+        "peak": 0.8380354046821594,
+        "hardResyncs": 0,
+        "epochResets": 20,
+        "queueBlocks": 24,
+        "maxQueue": 30,
+        "driftMs": {
+          "samples": 201,
+          "p50": 5.300266435837253,
+          "p95": 13.673998946594601,
+          "max": 17.802104811821096
+        },
+        "clock": "getOutputTimestamp",
+        "remoteHint": false,
+        "error": null,
+        "videoMux": "copy STTS/CTTS",
+        "position": 5.512354949,
+        "duration": 38.009,
+        "paused": false,
+        "ready": 4,
+        "contextRate": 44100,
+        "pageHeap": null,
+        "frames": 28,
+        "dropped": 0,
+        "buffered": [
+          [
+            4.005,
+            13.004999999999999
+          ]
+        ]
+      }
+    },
+    {
+      "scenario": {
+        "id": "hevc-eac3",
+        "file": "test-hevc-eac3.mp4",
+        "mode": "split"
+      },
+      "first": {
+        "mode": "native-video + wasm-pcm",
+        "source": "ManagedMediaSource",
+        "codec": "hvc1.1.6.L60.90",
+        "audio": "eac3",
+        "audioTracks": [
+          "eac3"
+        ],
+        "audioCodecNative": "",
+        "range206": 6,
+        "segments": 9,
+        "packets": 249,
+        "videoBytes": 274661,
+        "pcmDecoded": 138240,
+        "pcmRendered": 82944,
+        "underFrames": 1536,
+        "peak": 0.8711938858032227,
+        "hardResyncs": 0,
+        "epochResets": 6,
+        "queueBlocks": 25,
+        "maxQueue": 29,
+        "driftMs": {
+          "samples": 81,
+          "p50": 3.781554019189226,
+          "p95": 7.531793610211834,
+          "max": 8.688218560109817
+        },
+        "clock": "getOutputTimestamp",
+        "remoteHint": false,
+        "error": null,
+        "videoMux": "copy STTS/CTTS",
+        "position": 2.017206017,
+        "duration": 38,
+        "paused": false,
+        "ready": 4,
+        "contextRate": 44100,
+        "pageHeap": null,
+        "frames": 51,
+        "dropped": 0,
+        "buffered": [
+          [
+            0,
+            9
+          ]
+        ]
+      },
+      "timeout": null,
+      "pause": {
+        "mode": "native-video + wasm-pcm",
+        "source": "ManagedMediaSource",
+        "codec": "hvc1.1.6.L60.90",
+        "audio": "eac3",
+        "audioTracks": [
+          "eac3"
+        ],
+        "audioCodecNative": "",
+        "range206": 6,
+        "segments": 10,
+        "packets": 251,
+        "videoBytes": 280657,
+        "pcmDecoded": 139776,
+        "pcmRendered": 88576,
+        "underFrames": 1536,
+        "peak": 0.8711938858032227,
+        "hardResyncs": 0,
+        "epochResets": 7,
+        "queueBlocks": 0,
+        "maxQueue": 29,
+        "driftMs": {
+          "samples": 87,
+          "p50": 3.781554019189226,
+          "p95": 7.554567690448211,
+          "max": 8.688218560109817
+        },
+        "clock": "getOutputTimestamp",
+        "remoteHint": false,
+        "error": null,
+        "videoMux": "copy STTS/CTTS",
+        "position": 2.0444310359999998,
+        "duration": 38,
+        "paused": true,
+        "ready": 4,
+        "contextRate": 44100,
+        "pageHeap": null,
+        "frames": 52,
+        "dropped": 0,
+        "buffered": [
+          [
+            0,
+            10.04
+          ]
+        ]
+      },
+      "seek": {
+        "mode": "native-video + wasm-pcm",
+        "source": "ManagedMediaSource",
+        "codec": "hvc1.1.6.L60.90",
+        "audio": "eac3",
+        "audioTracks": [
+          "eac3"
+        ],
+        "audioCodecNative": "",
+        "range206": 6,
+        "segments": 19,
+        "packets": 497,
+        "videoBytes": 540198,
+        "pcmDecoded": 311808,
+        "pcmRendered": 154624,
+        "underFrames": 1536,
+        "peak": 0.9223145842552185,
+        "hardResyncs": 0,
+        "epochResets": 14,
+        "queueBlocks": 24,
+        "maxQueue": 29,
+        "driftMs": {
+          "samples": 151,
+          "p50": 3.8944597617579237,
+          "p95": 11.932268097442744,
+          "max": 16.089689993773693
+        },
+        "clock": "getOutputTimestamp",
+        "remoteHint": false,
+        "error": null,
+        "videoMux": "copy STTS/CTTS",
+        "position": 21.204524274,
+        "duration": 38,
+        "paused": false,
+        "ready": 4,
+        "contextRate": 44100,
+        "pageHeap": null,
+        "frames": 24,
+        "dropped": 0,
+        "buffered": [
+          [
+            19.959999999999997,
+            29
+          ]
+        ]
+      },
+      "back": {
+        "mode": "native-video + wasm-pcm",
+        "source": "ManagedMediaSource",
+        "codec": "hvc1.1.6.L60.90",
+        "audio": "eac3",
+        "audioTracks": [
+          "eac3"
+        ],
+        "audioCodecNative": "",
+        "range206": 6,
+        "segments": 28,
+        "packets": 735,
+        "videoBytes": 800543,
+        "pcmDecoded": 411648,
+        "pcmRendered": 201728,
+        "underFrames": 1536,
+        "peak": 0.9223145842552185,
+        "hardResyncs": 0,
+        "epochResets": 20,
+        "queueBlocks": 25,
+        "maxQueue": 31,
+        "driftMs": {
+          "samples": 189,
+          "p50": 3.8944597617579237,
+          "p95": 11.749969617593337,
+          "max": 16.089689993773693
+        },
+        "clock": "getOutputTimestamp",
+        "remoteHint": false,
+        "error": null,
+        "videoMux": "copy STTS/CTTS",
+        "position": 5.518100472,
+        "duration": 38,
+        "paused": false,
+        "ready": 4,
+        "contextRate": 44100,
+        "pageHeap": null,
+        "frames": 26,
+        "dropped": 0,
+        "buffered": [
+          [
+            3.96,
+            13
+          ]
+        ]
+      }
+    }
+  ],
+  "revision": "after non-blocking decoder startup change"
+}

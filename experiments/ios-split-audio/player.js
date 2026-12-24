@@ -89,7 +89,12 @@ async function videoPump(id,start,codec,M){
    }
    if(boot&&!mapped&&v.buffered.length){const localOrigin=v.buffered.start(0);base=strict?strict.mediaBase:key.timestamp-localOrigin;localSeek=Math.max(0,start-base);mapped=true;ms.duration=Math.max(.01,duration-base);}
    if(boot&&v.buffered.length&&v.buffered.end(v.buffered.length-1)>localSeek+.045){
-    boot=false;v.currentTime=localSeek;pending=false;state.textContent='Видео в браузере, звук через WASM';await v.play();watchFrames();if(!v.paused)beginAudio();
+    boot=false;v.currentTime=localSeek;pending=false;state.textContent='Подготавливаю видеодекодер…';
+    // Do not block fragment pumping on play(): some native decoders need more
+    // coded frames before resolving that promise (even when readyState >= 3).
+    watchFrames();let started=false;
+    const timer=setTimeout(()=>{if(!started&&id===videoId){++videoId;v.pause();stopAudio();fail(Error('Видеодекодер не начал воспроизведение '+mime));}},20000);
+    v.play().then(()=>{started=true;clearTimeout(timer);if(id!==videoId)return;state.textContent='Видео в браузере, звук через WASM';if(!v.paused)beginAudio();},e=>{clearTimeout(timer);if(id===videoId){++videoId;v.pause();stopAudio();fail(e)}});
    }
  }
  const sink=new EncodedPacketSink(videoTrack);let i=0;
