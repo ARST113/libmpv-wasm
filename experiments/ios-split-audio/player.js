@@ -1,0 +1,137 @@
+import {Input,UrlSource,MP4,MATROSKA,EncodedPacketSink,EncodedVideoPacketSource,AudioSampleSink,Output,Mp4OutputFormat,NullTarget} from 'mediabunny';
+const $=s=>document.querySelector(s),v=$('#v'),state=$('#state'), sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const q=new URLSearchParams(location.search), fixture=q.get('fixture')==='mkv'?'test-eac3.mkv':'test-ac3.mp4';
+const defaultFile=new URL(fixture,location.href).href;
+let input, videoTrack, audioTrack, mime, config, ctx, worklet, outSource, videoId=0, audioId=0,
+    base=0,duration=0, minPts=0, blob='',splitting=false, pending=false, frame=null, frameToken=0, sourceId=0;
+let drift=[],holdUntil=0; const clean=()=>({mode:null,source:null,codec:null,audio:null,audioTracks:[],audioCodecNative:null,range206:0,
+ segments:0,packets:0,videoBytes:0,pcmDecoded:0,pcmRendered:0,underFrames:0,peak:0,hardResyncs:0,epochResets:0,
+ queueBlocks:0,maxQueue:0,driftMs:null,clock:null,remoteHint:false,error:null});
+let s=clean();
+const now=()=>base+v.currentTime;
+const percentile=(v,p)=>v.length?v[Math.min(v.length-1,Math.floor((v.length-1)*p))]:null;
+function report(){
+ const d=drift.map(Math.abs).sort((a,b)=>a-b);
+ s.driftMs=d.length?{samples:d.length,p50:percentile(d,.5),p95:percentile(d,.95),max:d.at(-1)}:null;
+ return {...s,position:now(),duration,paused:v.paused,ready:v.readyState,contextRate:ctx?.sampleRate||null,
+  pageHeap:performance.memory?.usedJSHeapSize??null,frames:v.getVideoPlaybackQuality?.().totalVideoFrames??null,dropped:v.getVideoPlaybackQuality?.().droppedVideoFrames??null,
+  buffered:v.buffered.length?Array.from({length:v.buffered.length},(_,i)=>[v.buffered.start(i)+base,v.buffered.end(i)+base]):[]};
+}
+function fail(e){s.error=String(e?.message||e).replace(/https?:\/\/[^\s]+/g,'[URL]');state.textContent='Ошибка: '+s.error;}
+function stopAudio(){audioId++;s.epochResets++;worklet?.port.postMessage({type:'clear',epoch:audioId});frame=null}
+async function unlock(){
+ if(!ctx){ctx=new AudioContext({latencyHint:'interactive'});if(!ctx.audioWorklet)throw Error('AudioWorklet недоступен: нужен HTTPS или localhost.');}
+ // resume synchronously within the click before waiting on any network operation.
+ const resumed=ctx.resume();if(!worklet){await ctx.audioWorklet.addModule('pcm-worklet.js');worklet=new AudioWorkletNode(ctx,'split-pcm',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});worklet.connect(ctx.destination);
+ worklet.port.onmessage=({data:d})=>{if(d.epoch!==audioId)return;Object.assign(s,{pcmRendered:d.n,underFrames:d.under,peak:d.peak,hardResyncs:d.hard,queueBlocks:d.queue,maxQueue:d.maxQueue});drift.push(...d.delta);if(drift.length>100000)drift.splice(0,2000);};}
+ await resumed;
+}
+function clock(){
+ if(!splitting||pending||v.paused||v.readyState<3||!ctx||!worklet)return;
+ const t=performance.now(), ts=ctx.getOutputTimestamp?.();
+ let ctxRef=ctx.currentTime,wall=t;
+ if(ts?.performanceTime>0 && Math.abs(t-ts.performanceTime)<250){ctxRef=ts.contextTime;wall=ts.performanceTime;s.clock='getOutputTimestamp'}
+ else {ctxRef-=ctx.outputLatency||ctx.baseLatency||0;s.clock='latency-estimate'}
+ const pt=frame&&Date.now()-frame.at<240?frame.pts+(wall-frame.wall)/1000:now()+(wall-t)/1000;
+ worklet.port.postMessage({type:'anchor',epoch:audioId,ctx:ctxRef,pts:pt});
+}
+function watchFrames(){
+ if(!v.requestVideoFrameCallback)return;
+ const loop=(t,m)=>{frame={pts:base+m.mediaTime,wall:m.expectedDisplayTime,at:Date.now()};clock();frameToken=v.requestVideoFrameCallback(loop)};
+ if(frameToken)v.cancelVideoFrameCallback(frameToken);frameToken=v.requestVideoFrameCallback(loop);
+}
+async function fillAudio(a){
+ const first=Math.max(minPts,now()-.09);
+ const sink=new AudioSampleSink(audioTrack);
+ for await(const sample of sink.samples(first)){
+   try{
+    if(a!==audioId)return;
+    while(a===audioId&&sample.timestamp>now()+.85)await sleep(12);
+    if(a!==audioId)return;
+    if(sample.timestamp+sample.duration<now()-.15)continue;
+    const ch=sample.numberOfChannels, n=sample.numberOfFrames;
+    if(![1,2,6].includes(ch))throw Error('Поддерживается моно, стерео и стандартный 5.1; у файла '+ch+' каналов.');
+    let planes=[];for(let i=0;i<ch;i++){const p=new Float32Array(n);sample.copyTo(p,{planeIndex:i,format:'f32-planar'});planes.push(p)}
+    const l=planes[0],r=ch===1?l.slice():planes[1];if(ch===6)for(let i=0;i<n;i++){l[i]=(l[i]+.707107*(planes[2][i]+planes[4][i]))/2.414214;r[i]=(r[i]+.707107*(planes[2][i]+planes[5][i]))/2.414214}
+    worklet.port.postMessage({type:'data',epoch:a,t:sample.timestamp,sr:sample.sampleRate,l,r},[l.buffer,r.buffer]);
+    s.pcmDecoded+=n;
+   }finally{sample.close()}
+ }
+}
+function beginAudio(){if(!splitting||pending||v.paused||v.readyState<3)return;stopAudio();clock();fillAudio(audioId).catch(e=>{if(splitting)fail(e)})}
+function waitEvent(target,event,ms=12000){
+ return new Promise((ok,no)=>{const end=()=>{clearTimeout(timer);target.removeEventListener(event,on);target.removeEventListener('error',bad)};
+ const on=()=>{end();ok()};const bad=()=>{end();no(Error('Ошибка '+event+': '+(v.error?.message||'media')))};
+ const timer=setTimeout(()=>{end();no(Error('Таймаут '+event))},ms);target.addEventListener(event,on,{once:true});target.addEventListener('error',bad,{once:true})});
+}
+async function videoPump(id,start,codec,M){
+ const key=await new EncodedPacketSink(videoTrack).getKeyPacket(start) || await new EncodedPacketSink(videoTrack).getFirstKeyPacket();
+ if(!key)throw Error('Нет ключевого кадра в видеодорожке');if(id!==videoId)return;
+ // Per-epoch video timeline starts from the actual keyframe, not the requested seek PTS.
+ base=key.timestamp;
+ const ms=new M();outSource=ms;const opened=waitEvent(ms,'sourceopen');v.disableRemotePlayback=true;v.setAttribute('disableremoteplayback','');v.muted=true;
+ blob=URL.createObjectURL(ms);v.src=blob;v.load();await opened;if(id!==videoId)return;
+ ms.duration=Math.max(.01,duration-base);const sb=ms.addSourceBuffer(mime);
+ let bytes=[], mp4,boot=true,inFlight=0,gate=true; const managed=M===window.ManagedMediaSource;
+ ms.addEventListener('startstreaming',()=>{gate=true});ms.addEventListener('endstreaming',()=>{gate=false});
+ const add=b=>{bytes.push(b.slice());inFlight+=b.byteLength;if(inFlight>48*1024*1024)throw Error('Слишком большой видеофрагмент')};
+ const target=new NullTarget();mp4=new Output({format:new Mp4OutputFormat({fastStart:'fragmented',minimumFragmentDuration:1,onFtyp:add,onMoov:add,onMoof:add,onMdat:add}),target});
+ const src=new EncodedVideoPacketSource(codec);mp4.addVideoTrack(src);await mp4.start();
+ let localSeek=Math.max(0,start-key.timestamp),mapped=false;
+ async function drain(){
+   for(const chunk of bytes.splice(0)){
+    if(id!==videoId)return;
+    if(!sb.updating&&sb.buffered.length&&sb.buffered.start(0)<v.currentTime-20){const up=waitEvent(sb,'updateend');sb.remove(0,v.currentTime-8);await up;}
+    let up=waitEvent(sb,'updateend');sb.appendBuffer(chunk);await up;inFlight-=chunk.length;
+    if(String.fromCharCode(...chunk.slice(4,8))==='mdat')s.segments++;
+   }
+   if(boot&&!mapped&&v.buffered.length){const localOrigin=v.buffered.start(0);base=key.timestamp-localOrigin;localSeek=Math.max(0,start-base);mapped=true;ms.duration=Math.max(.01,duration-base);}
+   if(boot&&v.buffered.length&&v.buffered.end(v.buffered.length-1)>localSeek+.045){
+    boot=false;v.currentTime=localSeek;pending=false;state.textContent='Видео в браузере, звук через WASM';await v.play();watchFrames();if(!v.paused)beginAudio();
+   }
+ }
+ const sink=new EncodedPacketSink(videoTrack);let i=0;
+ try{
+  for await(const pkt of sink.packets(key)){
+   if(id!==videoId)break;
+   // Backpressure; allow one initial keyframe interval, but reject pathological GOPs instead of downloading a film.
+   if(boot && pkt.timestamp-start>35)throw Error('Слишком длинная группа кадров для первого фрагмента');
+   while(!boot && id===videoId && (performance.now()<holdUntil || pkt.timestamp>now()+8 || (managed&&!gate&&v.buffered.length&&v.buffered.end(v.buffered.length-1)-v.currentTime>2)))await sleep(25);
+   if(id!==videoId)break;
+   const packet=pkt.clone({timestamp:pkt.timestamp-key.timestamp});await src.add(packet,i++===0?{decoderConfig:config}:undefined);
+   s.packets++;s.videoBytes+=pkt.byteLength;await drain();
+  }
+  if(id===videoId){await mp4.finalize();await drain();if(boot)throw Error('Нет начального буфера для выбранной позиции');if(ms.readyState==='open')ms.endOfStream();}
+ }finally{if(id!==videoId&&mp4.state!=='finalized'&&mp4.state!=='canceled')await mp4.cancel().catch(()=>{});}
+}
+async function seek(t){if(!splitting){v.currentTime=t;return}const id=++videoId;pending=true;stopAudio();v.pause();v.removeAttribute('src');v.load();if(blob){URL.revokeObjectURL(blob);blob=''}
+ t=Math.max(minPts,Math.min(duration-.15,t));frame=null;const M=[window.ManagedMediaSource,window.MediaSource].find(m=>m?.isTypeSupported(mime));
+ if(!M)throw Error('Нет MSE для '+mime);s.source=M===window.ManagedMediaSource?'ManagedMediaSource':'MediaSource';videoPump(id,t,await videoTrack.getCodec(),M).catch(e=>{if(id===videoId)fail(e)});}
+async function start(){
+ state.textContent='Читаю дорожки…';
+ // This session exclusively handles one title at a time; stop old work before exposing new state.
+ const loadId=++sourceId;splitting=false;pending=true;++videoId;v.pause();stopAudio();input?.dispose();input=null;drift=[];s=clean();
+ await unlock();if(loadId!==sourceId)return;
+ const url=new URL($('#url').value||defaultFile,location.href);
+ if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error('Нужен HTTP(S) URL без логина/пароля в строке');
+ if(location.protocol==='https:'&&url.protocol==='http:')throw Error('Смешанный HTTP/HTTPS заблокирует Safari');
+ s.remoteHint=url.origin!==location.origin;
+ const fetchFn=async(resource,init)=>{const r=await fetch(resource,{...init,credentials:'same-origin',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('HTTP '+r.status);if(r.status!==206||!r.headers.get('Content-Range')){await r.body?.cancel();throw Error('Источник должен отдавать 206 и Content-Range (включая заголовки CORS).')}s.range206++;return r};
+ const localIn=new Input({formats:[MP4,MATROSKA],source:new UrlSource(url,{maxCacheSize:8*1024*1024,parallelism:1,fetchFn,getRetryDelay:()=>null})});input=localIn;
+ videoTrack=await localIn.getPrimaryVideoTrack();const ats=await localIn.getAudioTracks();if(loadId!==sourceId)return;
+ s.audioTracks=await Promise.all(ats.map(t=>t.getCodec()));audioTrack=ats[s.audioTracks.findIndex(c=>c==='ac3'||c==='eac3')];if(!videoTrack||!audioTrack)throw Error('Нужны видеодорожка и AC-3 или E-AC-3; аудио: '+s.audioTracks.join(', '));
+ const codec=await videoTrack.getCodec();if(!['avc','hevc'].includes(codec))throw Error('Нет видеопути для '+codec);config=await videoTrack.getDecoderConfig();
+ const format=await localIn.getFormat();s.audio=await audioTrack.getCodec();s.codec=await videoTrack.getCodecParameterString();mime='video/mp4; codecs="'+s.codec+'"';minPts=await videoTrack.getFirstTimestamp();duration=(await localIn.getDurationFromMetadata())||await localIn.computeDuration();
+ if(!Number.isFinite(duration)||duration<=0)throw Error('Не удалось определить длительность файла');
+ $('#seek').max=duration;const aCodec=s.audio==='ac3'?'ac-3':'ec-3';s.audioCodecNative=v.canPlayType('video/mp4; codecs="'+s.codec+','+aCodec+'"');
+ if($('#mode').value==='auto'&&format===MP4&&s.audioCodecNative){
+   try{s.mode='native';base=0;pending=false;v.muted=false;v.src=url.href;await v.play();state.textContent='Обычный плеер';return}catch{v.muted=true}
+ }
+ const {registerAc3Decoder}=await import('@mediabunny/ac3');registerAc3Decoder();s.mode='native-video + wasm-pcm';splitting=true;await seek(minPts);
+}
+v.addEventListener('playing',beginAudio);for(const ev of ['pause','waiting','seeking','ended'])v.addEventListener(ev,()=>{if(splitting)stopAudio()});
+v.addEventListener('seeked',()=>{if(splitting&&!v.paused)beginAudio()});
+$('#start').onclick=()=>start().catch(fail);$('#pause').onclick=()=>v.paused?v.play().catch(fail):v.pause();$('#seek').onchange=()=>seek(+$('#seek').value).catch(fail);
+window.addEventListener('message',e=>{if(e.origin===location.origin && e.source===parent&& e.data?.type==='split-source')$('#url').value=e.data.url;});
+setInterval(()=>{clock();if(!$('#seek').matches(':focus'))$('#seek').value=now();$('#stats').textContent=JSON.stringify(report(),null,2)},200);
+window.spike={report,seek,holdVideoFeed:ms=>{if(location.hostname==='127.0.0.1'&&q.get('test')==='1')holdUntil=performance.now()+Math.max(0,Math.min(30000,ms))},pause:()=>v.pause(),resume:()=>v.play(),media:v};

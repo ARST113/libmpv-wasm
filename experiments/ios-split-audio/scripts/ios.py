@@ -1,0 +1,59 @@
+"""Exercise actual Mobile Safari via Apple's W3C safaridriver, not desktop WebKit."""
+import json, os, time, urllib.request, urllib.error, subprocess, sys
+from pathlib import Path
+base='http://127.0.0.1:4444'
+def cmd(path,body=None,method=None):
+    data=None if body is None else json.dumps(body).encode()
+    q=urllib.request.Request(base+path,data=data,headers={'Content-Type':'application/json'},method=method)
+    try:
+        with urllib.request.urlopen(q,timeout=125) as f: r=json.load(f)
+    except urllib.error.HTTPError as ex: raise RuntimeError(ex.read().decode()[:2000]) from ex
+    v=r.get('value',r)
+    if isinstance(v,dict) and 'error' in v:raise RuntimeError(str(v)[:2000])
+    return v
+for attempt in range(60):
+    try:cmd('/status');break
+    except Exception:time.sleep(1)
+s=cmd('/session',{'capabilities':{'alwaysMatch':{'browserName':'safari','platformName':'iOS','safari:useSimulator':True,'safari:deviceUDID':os.environ['UDID']}}})
+sid=s['sessionId']; root='/session/'+sid; caps=s['capabilities']
+def js(script,args=[]):return cmd(root+'/execute/sync',{'script':script,'args':args})
+def report():return js('return window.spike && window.spike.report()')
+def click(selector):
+    el=cmd(root+'/element',{'using':'css selector','value':selector});key='element-6066-11e4-a52e-4f735466cecf'
+    cmd(root+'/element/'+el[key]+'/click',{})
+history=[];ps=[]
+def save():Path('report-ios.json').write_text(json.dumps({'capabilities':caps,'checkpoints':history,'simulatorProcesses':ps},indent=2))
+def check(name,condition,limit=25):
+    start=time.monotonic();last=None
+    while time.monotonic()-start<limit:
+        last=report()
+        if last and last['error']:raise RuntimeError(str(last))
+        if last and condition(last):history.append({'event':name,'report':last});save();return last
+        time.sleep(.25)
+    raise RuntimeError(name+': '+str(last))
+try:
+    for fixture in ['mp4','mkv']:
+        cmd(root+'/url',{'url':'http://127.0.0.1:8765/?fixture='+fixture})
+        end=time.monotonic()+15
+        while not js('return Boolean(window.spike)') and time.monotonic()<end:time.sleep(.2)
+        click('#start')
+        r=check(fixture+' start',lambda r:r['position']>2 and r['pcmRendered']>48000 and r['peak']>.001,45)
+        assert r['source']=='ManagedMediaSource' and r['mode']=='native-video + wasm-pcm' and r['range206']>0
+        click('#pause');a=report();time.sleep(.7);b=report();assert b['paused'] and abs(b['position']-a['position'])<.08
+        click('#pause');check('resume',lambda r:not r['paused'] and r['position']>b['position']+.5)
+        js('window.spike.seek(20.24);return true');check('seek-forward',lambda r:not r['paused'] and 21<r['position']<30)
+        js('window.spike.seek(4.44);return true');r=check('seek-backward',lambda r:not r['paused'] and 6<r['position']<15)
+        assert r['driftMs']['p95']<50 and r['peak']>.001
+    if os.environ.get('SOAK_SECONDS'):
+        length=int(os.environ['SOAK_SECONDS']);cmd(root+'/url',{'url':'http://127.0.0.1:8765/'})
+        js("document.querySelector('#url').value='http://127.0.0.1:8765/long-ac3.mp4';return true");click('#start')
+        r=check('soak-start',lambda r:r['position']>1.5 and r['pcmRendered']>10000,45)
+        prev=r['position']; t=time.monotonic();target=int(length)
+        while time.monotonic()-t<length+60:
+            time.sleep(20);r=report();assert not r['error'] and (r['position']>prev+5 or r['position']>target),r
+            prev=r['position'];history.append({'event':'soak','report':r});processes=subprocess.check_output(['ps','-axo','pcpu,rss,comm'],text=True);ps.append([l.strip() for l in processes.splitlines() if 'WebContent' in l or 'MobileSafari' in l][:12]);save()
+            if r['position']>=target:break
+        assert prev>=target and r['driftMs']['p95']<50 and r['pcmRendered']/r['contextRate']>target*.90, r
+    print(json.dumps({'realIosSimulatorSafari':caps,'last':history[-1]}))
+finally:save();cmd(root,None,'DELETE')
+
