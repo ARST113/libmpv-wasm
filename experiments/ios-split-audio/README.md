@@ -65,3 +65,19 @@ bash scripts/package-phone-lab.sh /absolute/path/to/phone-lab
 ```
 
 Serve that directory unchanged with trusted HTTPS, or use `node scripts/serve.mjs` and `/phone-lab.html` on localhost. No new services, production hosting changes, or private credentials are required to build the lab. Actual iPhone confirmation remains separate from Linux tests.
+
+## Optional, per-profile Safari torrent test (manual installer)
+
+The separate experimental bridge in `profile-plugin/` adds **only** an explicit test item to Lampa's real `torrent_file:onlong` menu. Normal file selection, Player.play, Online, player configuration, preload and history are untouched. It waits for a second explicit Start gesture before reading a stream, and does not add a credential or override CORS. Unknown/unverified account profiles, desktop and non-Safari UAs fail closed; an account-profile change also closes the overlay. The guard deliberately uses the server-account profile field rather than the independent CUB profile.
+
+Build with a profile digest obtained through the authorized administrative configuration, not a username, password or user-visible identifier. The digest is **only a client-side UI guard, not an authentication mechanism**. Do not commit the deployment-specific value or generated bridge.
+
+```sh
+npm ci --ignore-scripts
+PROFILE_GUARD_SHA256=<64-lowercase-hex-digest> node profile-plugin/build.mjs
+node profile-plugin/test-bridge.mjs
+```
+
+All files with prefix `ios-torrent-lab-v1-` must be served from the same trusted HTTPS origin as Lampa. The decoder worker's generated static string is partitioned into bounded ordered data-only scripts, verified losslessly at build time; no dynamic eval. In the intended profile, add the versioned bridge URL via Settings → Extensions → Add Plugin. Reload. Long-press an actual legal TorrServer file and select the iOS AC-3/E-AC-3 test; select Start. Use Copy Report to manually share the sanitized technical report (frame, buffer, PCM and timing metrics; no media URL/title/hash or credentials). The isolated player can be closed at any time. To remove the extension, tap its entry in Extensions, select Remove and reload. Do not enable this bridge globally or treat profile assignment as proven simply because its file is uploaded.
+
+The Linux integration control uses a disposable real Go TorrServer (private local cache, no swarm) behind HTTPS loopback and an original Lampa build. It deliberately overrides the UA only to exercise the iOS UI guard; this is **not** iOS playback evidence. For a synthetic local profile, build with its SHA-256, then run `profile-plugin/local-ui.sh` with the same TORRSERVER, LAMPA_SOURCE and CHROMIUM parameters as the existing local integration. No production service or private profile is required for those tests.

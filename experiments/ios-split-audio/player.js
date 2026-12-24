@@ -2,16 +2,18 @@ import {makeRangeFetch} from './isolated-range.js';
 import {progressiveTiming,exactMux} from './iso-timing.js';
 import {Input,UrlSource,BlobSource,MP4,MATROSKA,EncodedPacketSink,EncodedVideoPacketSource,AudioSampleSink,Output,Mp4OutputFormat,NullTarget} from 'mediabunny';
 const $=s=>document.querySelector(s),v=$('#v'),state=$('#state'), sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const documentBase=new URL(document.baseURI), profileTest=document.documentElement.dataset.profileTest==='true';
 const q=new URLSearchParams(location.search), fixture=q.get('fixture')==='mkv'?'test-eac3.mkv':'test-ac3.mp4';
-const defaultFile=new URL(fixture,location.href).href;
+const defaultFile=new URL(fixture,documentBase).href;
 let input, videoTrack, audioTrack, mime, config, ctx, worklet, outSource, videoId=0, audioId=0,
     base=0,duration=0, minPts=0, blob='',splitting=false, pending=false, frame=null, frameToken=0, sourceId=0;
 let drift=[],holdUntil=0,exact=null,sampleBlobURL=''; const clean=()=>({mode:null,source:null,codec:null,audio:null,audioTracks:[],audioCodecNative:null,range206:0,
  segments:0,packets:0,videoBytes:0,pcmDecoded:0,pcmRendered:0,underFrames:0,peak:0,hardResyncs:0,epochResets:0,
  queueBlocks:0,maxQueue:0,driftMs:null,clock:null,remoteHint:false,error:null});
 let s=clean();
+const bounded=(p,ms,label)=>new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error(label+' timeout')),ms);Promise.resolve(p).then(v=>{clearTimeout(t);resolve(v)},e=>{clearTimeout(t);reject(e)});});
 const phoneFixtureLab=document.documentElement.dataset.fixtureLab==='true';
-const localFixtures=new Set(['test-ac3.mp4','test-native-eac3.mp4','test-eac3.mkv','test-hevc-eac3.mp4'].map(x=>new URL(x,location.href).href));
+const localFixtures=new Set(['test-ac3.mp4','test-native-eac3.mp4','test-eac3.mkv','test-hevc-eac3.mp4'].map(x=>new URL(x,documentBase).href));
 async function readBoundedFixture(url){
  if(!localFixtures.has(url.href))throw Error('На этой странице доступны только встроенные тестовые файлы');
  const response=await fetch(url,{credentials:'same-origin',referrerPolicy:'no-referrer'});
@@ -27,18 +29,18 @@ const percentile=(v,p)=>v.length?v[Math.min(v.length-1,Math.floor((v.length-1)*p
 function report(){
  const d=drift.map(Math.abs).sort((a,b)=>a-b);
  s.driftMs=d.length?{samples:d.length,p50:percentile(d,.5),p95:percentile(d,.95),max:d.at(-1)}:null;
- return {...s,position:now(),duration,paused:v.paused,ready:v.readyState,contextRate:ctx?.sampleRate||null,
+ return {...s,position:now(),duration,audioContextState:ctx?.state||null,paused:v.paused,ready:v.readyState,contextRate:ctx?.sampleRate||null,
   pageHeap:performance.memory?.usedJSHeapSize??null,frames:v.getVideoPlaybackQuality?.().totalVideoFrames??null,dropped:v.getVideoPlaybackQuality?.().droppedVideoFrames??null,
   buffered:v.buffered.length?Array.from({length:v.buffered.length},(_,i)=>[v.buffered.start(i)+base,v.buffered.end(i)+base]):[]};
 }
-function fail(e){s.error=String(e?.message||e).replace(/https?:\/\/[^\s]+/g,'[URL]');state.textContent='Ошибка: '+s.error;}
+function fail(e){let text=String(e?.message||e);if(profileTest){const http=text.match(/(?:^|\b)HTTP\s+(\d{3})\b/i);text=http?'HTTP '+http[1]:text.includes('Нет MSE')?'Нет MSE для кодека':/AC-3|E-AC-3/.test(text)?'Не поддерживается AC-3 или E-AC-3':/Range|Content-Length|Content-Range|индекс/i.test(text)?'Не удалось проверить Range':/fetch|network|CORS|load failed|networkerror/i.test(text)?'Ошибка сети или CORS':/AudioWorklet|AudioContext|NotAllowed/i.test(text)?'Ошибка AudioWorklet':/Видеодекодер не начал|Таймаут|timeout/i.test(text)?'Таймаут запуска видеодекодера':'Ошибка воспроизведения';}s.error=text.replace(/https?:\/\/[^\s]+/g,'[URL]');state.textContent='Ошибка: '+s.error;}
 function stopAudio(){audioId++;s.epochResets++;worklet?.port.postMessage({type:'clear',epoch:audioId});frame=null}
 async function unlock(){
  if(!ctx){ctx=new AudioContext({latencyHint:'interactive'});if(!ctx.audioWorklet)throw Error('AudioWorklet недоступен: нужен HTTPS или localhost.');}
  // resume synchronously within the click before waiting on any network operation.
- const resumed=ctx.resume();if(!worklet){await ctx.audioWorklet.addModule('pcm-worklet.js');worklet=new AudioWorkletNode(ctx,'split-pcm',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});worklet.connect(ctx.destination);
+ s.audioResume='pending';const resumed=bounded(ctx.resume(),8000,'AudioContext.resume');resumed.catch(()=>{});if(!worklet){const moduleName=document.documentElement.dataset.workletName||'pcm-worklet.js';if(!/^[a-zA-Z0-9_-]+\.js$/.test(moduleName))throw Error('Недопустимый AudioWorklet');await ctx.audioWorklet.addModule(new URL(moduleName,documentBase).href);worklet=new AudioWorkletNode(ctx,'split-pcm',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});worklet.connect(ctx.destination);
  worklet.port.onmessage=({data:d})=>{if(d.epoch!==audioId)return;Object.assign(s,{pcmRendered:d.n,underFrames:d.under,peak:d.peak,hardResyncs:d.hard,queueBlocks:d.queue,maxQueue:d.maxQueue});drift.push(...d.delta);if(drift.length>100000)drift.splice(0,2000);};}
- await resumed;
+ try{await resumed;s.audioResume='ok'}catch(e){s.audioResume='failed';throw e}
 }
 function clock(){
  if(!splitting||pending||v.paused||v.readyState<3||!ctx||!worklet)return;
@@ -105,8 +107,8 @@ async function videoPump(id,start,codec,M){
     // Do not block fragment pumping on play(): some native decoders need more
     // coded frames before resolving that promise (even when readyState >= 3).
     watchFrames();let started=false;
-    const timer=setTimeout(()=>{if(!started&&id===videoId){++videoId;v.pause();stopAudio();fail(Error('Видеодекодер не начал воспроизведение '+mime));}},20000);
-    v.play().then(()=>{started=true;clearTimeout(timer);if(id!==videoId)return;state.textContent='Видео в браузере, звук через WASM';if(!v.paused)beginAudio();},e=>{clearTimeout(timer);if(id===videoId){++videoId;v.pause();stopAudio();fail(e)}});
+    const timer=setTimeout(()=>{if(!started&&id===videoId){s.videoPlay='timeout';++videoId;v.pause();stopAudio();fail(Error('Видеодекодер не начал воспроизведение '+mime));}},20000);
+    s.videoPlay='pending';v.play().then(()=>{started=true;clearTimeout(timer);if(id!==videoId)return;s.videoPlay='ok';state.textContent='Видео в браузере, звук через WASM';if(!v.paused)beginAudio();},e=>{clearTimeout(timer);if(id===videoId){s.videoPlay='failed';++videoId;v.pause();stopAudio();fail(e)}});
    }
  }
  const sink=new EncodedPacketSink(videoTrack);let i=0;
@@ -131,10 +133,11 @@ async function start(){
  // This session exclusively handles one title at a time; stop old work before exposing new state.
  const loadId=++sourceId;splitting=false;pending=true;++videoId;v.pause();stopAudio();input?.dispose();input=null;drift=[];s=clean();if(sampleBlobURL){v.removeAttribute('src');v.load();URL.revokeObjectURL(sampleBlobURL);sampleBlobURL=''}
  await unlock();if(loadId!==sourceId)return;worklet.port.postMessage({type:'reset',epoch:++audioId});
- const url=new URL($('#url').value||defaultFile,location.href);
+ if(profileTest&&!$('#url').value)throw Error('Источник торрента не подтверждён');
+ const url=new URL($('#url').value||defaultFile,documentBase);
  if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error('Нужен HTTP(S) URL без логина/пароля в строке');
- if(location.protocol==='https:'&&url.protocol==='http:')throw Error('Смешанный HTTP/HTTPS заблокирует Safari');
- s.remoteHint=url.origin!==location.origin;
+ if(documentBase.protocol==='https:'&&url.protocol==='http:')throw Error('Смешанный HTTP/HTTPS заблокирует Safari');
+ s.remoteHint=url.origin!==documentBase.origin;
  const fetchFn=makeRangeFetch(derived=>{s.range206++;if(derived)s.headValidatedRanges=(s.headValidatedRanges||0)+1;});
  const sampleBlob=phoneFixtureLab?await readBoundedFixture(url):null;if(loadId!==sourceId)return;
  s.transport=sampleBlob?'local-file-buffer (not network Range)':'HTTP Range';
@@ -146,7 +149,7 @@ async function start(){
  if(!Number.isFinite(duration)||duration<=0)throw Error('Не удалось определить длительность файла');
  $('#seek').max=duration;const aCodec=s.audio==='ac3'?'ac-3':'ec-3';s.audioCodecNative=v.canPlayType('video/mp4; codecs="'+s.codec+','+aCodec+'"');
  if($('#mode').value==='auto'&&format===MP4&&s.audioCodecNative){
-   try{s.mode='native';base=0;pending=false;v.muted=false;v.src=sampleBlob?(sampleBlobURL=URL.createObjectURL(sampleBlob)):url.href;await v.play();state.textContent='Обычный плеер';return}catch{v.muted=true}
+   try{s.mode='native';base=0;pending=false;v.muted=false;v.src=sampleBlob?(sampleBlobURL=URL.createObjectURL(sampleBlob)):url.href;s.videoPlay='pending';await bounded(v.play(),20000,'video.play');s.videoPlay='ok';state.textContent='Обычный плеер';return}catch{s.videoPlay='failed';v.muted=true}
  }
  if(format===MP4){
    const readIndex=async(o,n)=>{if(sampleBlob){const b=new Uint8Array(await sampleBlob.slice(o,o+n).arrayBuffer());if(b.length!==n)throw Error('Неполный локальный индекс');return b;}const end=o+n-1,r=await fetchFn(url,{headers:{Range:'bytes='+o+'-'+end}});const cr=r.headers.get('Content-Range');
@@ -158,8 +161,9 @@ async function start(){
 }
 v.addEventListener('playing',beginAudio);for(const ev of ['pause','waiting','seeking','ended'])v.addEventListener(ev,()=>{if(splitting)stopAudio()});
 v.addEventListener('seeked',()=>{if(splitting&&!v.paused)beginAudio()});
-$('#start').onclick=()=>start().catch(fail);$('#pause').onclick=()=>v.paused?v.play().catch(fail):v.pause();$('#seek').onchange=()=>seek(+$('#seek').value).catch(fail);
-window.addEventListener('message',e=>{if(e.origin===location.origin && e.source===parent&& e.data?.type==='split-source')$('#url').value=e.data.url;});
-if(parent!==window)parent.postMessage({type:'split-ready'},location.origin);
+async function resumeByGesture(){const id=sourceId;s.audioResume='pending';s.videoPlay='pending';const a=ctx?bounded(ctx.resume(),8000,'AudioContext.resume'):Promise.reject(Error('AudioContext ещё не запущен'));const p=bounded(v.play(),10000,'video.play');const [ar,pr]=await Promise.allSettled([a,p]);if(id!==sourceId)return;s.audioResume=ar.status==='fulfilled'?'ok':'failed';s.videoPlay=pr.status==='fulfilled'?'ok':'failed';if(ar.status!=='fulfilled'||pr.status!=='fulfilled')fail(Error('AudioContext или video.play требуют повторного жеста'));else{s.error=null;state.textContent=s.mode==='native'?'Обычный плеер':'Видео в браузере, звук через WASM';if(splitting)beginAudio()}}
+$('#start').onclick=()=>start().catch(fail);if(profileTest&&$('#resume'))$('#resume').onclick=()=>resumeByGesture().catch(fail);$('#pause').onclick=()=>v.paused?(profileTest?resumeByGesture():v.play()).catch(fail):v.pause();$('#seek').onchange=()=>seek(+$('#seek').value).catch(fail);
+window.addEventListener('message',e=>{if(e.origin===documentBase.origin && e.source===parent&& e.data?.type==='split-source'&&(!profileTest||e.data.profileTest===true))$('#url').value=e.data.url;});
+if(parent!==window)parent.postMessage({type:'split-ready'},documentBase.origin);
 setInterval(()=>{clock();if(!$('#seek').matches(':focus'))$('#seek').value=now();$('#stats').textContent=JSON.stringify(report(),null,2)},200);
 window.spike={report,seek,holdVideoFeed:ms=>{if(location.hostname==='127.0.0.1'&&q.get('test')==='1')holdUntil=performance.now()+Math.max(0,Math.min(30000,ms))},pause:()=>v.pause(),resume:()=>v.play(),media:v};
