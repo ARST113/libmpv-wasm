@@ -52,3 +52,16 @@ The browser test calls Lampa’s real Player.play, checks the real create event 
 - Thirty-minute Linux Chromium control: [machine report](evidence/linux-soak-30m.json) for baseline commit e51db16b0f. 30 min actually elapsed, video continued throughout, 77,500 software time comparisons yielded p95 11.89 ms, 0 hard-resyncs; browser reported two dropped video frames and ~2.78 s PCM underflow accrued. These measurements include startup/loop discontinuities and are not an acoustic test.
 - WPE initially advertised HEVC but playback waited indefinitely while the pump awaited `video.play()` with only one buffered fragment. Fixed by continuing bounded fragment delivery concurrently with the playback promise. The post-fix auxiliary WPE regression includes native AC-3, E-AC-3 fallback for H.264 and HEVC + E-AC-3, seek/pause/resume and backward seek. [Results](evidence/linux-webkit-control.json). The baseline soak was completed on H.264 before this decoder-start change; post-fix runs were short regressions. No Mobile Safari/real phone claim.
 - The post-startup-fix Chromium H.264 AC3/EAC3 pause/forward/back-seek checks and deliberate buffering interruption passed again; PCM stopped during the true waiting event, then resumed. HEVC in this Chromium build explicitly reports no MSE support. [Post-fix results](evidence/linux-chromium-post-fix.json).
+
+## Check the codecs on a physical iPhone (separate phone lab)
+
+`phone-lab.html` is a private/offline-capable lab, not a production Lampa plugin. It lists only the four bundled test files and never asks for credentials. The existing recorded camera shutter fixture is the only audio. Test H.264/AC-3, H.264/E-AC-3 in MKV and MP4, HEVC/E-AC-3, native-first vs forced split, pause, and seek; copy the diagnostics without media URLs. The built-in files are each under 4 MiB and read once into a bounded BlobSource, with exact ISO MP4 timing read from that same file. This is a separate `local-file-buffer` transport for static preview hosts that cannot serve Range; it does not pretend to measure network Range (counter remains zero). The ordinary page/plugin still requires actual correct HTTP 206. The page needs a trusted secure context on the phone.
+
+```sh
+npm ci --ignore-scripts
+bash scripts/fixtures.sh
+npm run build
+bash scripts/package-phone-lab.sh /absolute/path/to/phone-lab
+```
+
+Serve that directory unchanged with trusted HTTPS, or use `node scripts/serve.mjs` and `/phone-lab.html` on localhost. No new services, production hosting changes, or private credentials are required to build the lab. Actual iPhone confirmation remains separate from Linux tests.

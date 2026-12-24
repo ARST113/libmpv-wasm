@@ -1,15 +1,27 @@
 import {makeRangeFetch} from './isolated-range.js';
 import {progressiveTiming,exactMux} from './iso-timing.js';
-import {Input,UrlSource,MP4,MATROSKA,EncodedPacketSink,EncodedVideoPacketSource,AudioSampleSink,Output,Mp4OutputFormat,NullTarget} from 'mediabunny';
+import {Input,UrlSource,BlobSource,MP4,MATROSKA,EncodedPacketSink,EncodedVideoPacketSource,AudioSampleSink,Output,Mp4OutputFormat,NullTarget} from 'mediabunny';
 const $=s=>document.querySelector(s),v=$('#v'),state=$('#state'), sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const q=new URLSearchParams(location.search), fixture=q.get('fixture')==='mkv'?'test-eac3.mkv':'test-ac3.mp4';
 const defaultFile=new URL(fixture,location.href).href;
 let input, videoTrack, audioTrack, mime, config, ctx, worklet, outSource, videoId=0, audioId=0,
     base=0,duration=0, minPts=0, blob='',splitting=false, pending=false, frame=null, frameToken=0, sourceId=0;
-let drift=[],holdUntil=0,exact=null; const clean=()=>({mode:null,source:null,codec:null,audio:null,audioTracks:[],audioCodecNative:null,range206:0,
+let drift=[],holdUntil=0,exact=null,sampleBlobURL=''; const clean=()=>({mode:null,source:null,codec:null,audio:null,audioTracks:[],audioCodecNative:null,range206:0,
  segments:0,packets:0,videoBytes:0,pcmDecoded:0,pcmRendered:0,underFrames:0,peak:0,hardResyncs:0,epochResets:0,
  queueBlocks:0,maxQueue:0,driftMs:null,clock:null,remoteHint:false,error:null});
 let s=clean();
+const phoneFixtureLab=document.documentElement.dataset.fixtureLab==='true';
+const localFixtures=new Set(['test-ac3.mp4','test-native-eac3.mp4','test-eac3.mkv','test-hevc-eac3.mp4'].map(x=>new URL(x,location.href).href));
+async function readBoundedFixture(url){
+ if(!localFixtures.has(url.href))throw Error('На этой странице доступны только встроенные тестовые файлы');
+ const response=await fetch(url,{credentials:'same-origin',referrerPolicy:'no-referrer'});
+ if(!response.ok||response.redirected||!response.body)throw Error('Не удалось получить встроенный тестовый файл');
+ const max=4*1024*1024,reader=response.body.getReader(),pieces=[];let total=0;
+ try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>max){await reader.cancel();throw Error('Тестовый файл превышает 4 МиБ');}pieces.push(value)}}finally{reader.releaseLock()}
+ if(!total)throw Error('Пустой тестовый файл');
+ return new Blob(pieces,{type:url.pathname.endsWith('.mkv')?'video/x-matroska':'video/mp4'});
+}
+
 const now=()=>base+v.currentTime;
 const percentile=(v,p)=>v.length?v[Math.min(v.length-1,Math.floor((v.length-1)*p))]:null;
 function report(){
@@ -117,14 +129,16 @@ async function seek(t){if(!splitting){v.currentTime=t;return}const id=++videoId;
 async function start(){
  state.textContent='Читаю дорожки…';
  // This session exclusively handles one title at a time; stop old work before exposing new state.
- const loadId=++sourceId;splitting=false;pending=true;++videoId;v.pause();stopAudio();input?.dispose();input=null;drift=[];s=clean();
+ const loadId=++sourceId;splitting=false;pending=true;++videoId;v.pause();stopAudio();input?.dispose();input=null;drift=[];s=clean();if(sampleBlobURL){v.removeAttribute('src');v.load();URL.revokeObjectURL(sampleBlobURL);sampleBlobURL=''}
  await unlock();if(loadId!==sourceId)return;
  const url=new URL($('#url').value||defaultFile,location.href);
  if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error('Нужен HTTP(S) URL без логина/пароля в строке');
  if(location.protocol==='https:'&&url.protocol==='http:')throw Error('Смешанный HTTP/HTTPS заблокирует Safari');
  s.remoteHint=url.origin!==location.origin;
  const fetchFn=makeRangeFetch(derived=>{s.range206++;if(derived)s.headValidatedRanges=(s.headValidatedRanges||0)+1;});
- const source=new UrlSource(url,{maxCacheSize:8*1024*1024,parallelism:1,fetchFn,getRetryDelay:()=>null}); const localIn=new Input({formats:[MP4,MATROSKA],source});input=localIn;exact=null;
+ const sampleBlob=phoneFixtureLab?await readBoundedFixture(url):null;if(loadId!==sourceId)return;
+ s.transport=sampleBlob?'local-file-buffer (not network Range)':'HTTP Range';
+ const source=sampleBlob?new BlobSource(sampleBlob,{useStreamReader:false}):new UrlSource(url,{maxCacheSize:8*1024*1024,parallelism:1,fetchFn,getRetryDelay:()=>null}); const localIn=new Input({formats:[MP4,MATROSKA],source});input=localIn;exact=null;
  videoTrack=await localIn.getPrimaryVideoTrack();const ats=await localIn.getAudioTracks();if(loadId!==sourceId)return;
  s.audioTracks=await Promise.all(ats.map(t=>t.getCodec()));audioTrack=ats[s.audioTracks.findIndex(c=>c==='ac3'||c==='eac3')];if(!videoTrack||!audioTrack)throw Error('Нужны видеодорожка и AC-3 или E-AC-3; аудио: '+s.audioTracks.join(', '));
  const codec=await videoTrack.getCodec();if(!['avc','hevc'].includes(codec))throw Error('Нет видеопути для '+codec);config=await videoTrack.getDecoderConfig();
@@ -132,10 +146,10 @@ async function start(){
  if(!Number.isFinite(duration)||duration<=0)throw Error('Не удалось определить длительность файла');
  $('#seek').max=duration;const aCodec=s.audio==='ac3'?'ac-3':'ec-3';s.audioCodecNative=v.canPlayType('video/mp4; codecs="'+s.codec+','+aCodec+'"');
  if($('#mode').value==='auto'&&format===MP4&&s.audioCodecNative){
-   try{s.mode='native';base=0;pending=false;v.muted=false;v.src=url.href;await v.play();state.textContent='Обычный плеер';return}catch{v.muted=true}
+   try{s.mode='native';base=0;pending=false;v.muted=false;v.src=sampleBlob?(sampleBlobURL=URL.createObjectURL(sampleBlob)):url.href;await v.play();state.textContent='Обычный плеер';return}catch{v.muted=true}
  }
  if(format===MP4){
-   const readIndex=async(o,n)=>{const end=o+n-1,r=await fetchFn(url,{headers:{Range:'bytes='+o+'-'+end}});const cr=r.headers.get('Content-Range');
+   const readIndex=async(o,n)=>{if(sampleBlob){const b=new Uint8Array(await sampleBlob.slice(o,o+n).arrayBuffer());if(b.length!==n)throw Error('Неполный локальный индекс');return b;}const end=o+n-1,r=await fetchFn(url,{headers:{Range:'bytes='+o+'-'+end}});const cr=r.headers.get('Content-Range');
     if(!cr.startsWith('bytes '+o+'-'+end+'/')||Number(r.headers.get('Content-Length')||n)!==n){await r.body?.cancel();throw Error('Источник проигнорировал пределы Range при чтении индекса');}
     const data=new Uint8Array(await r.arrayBuffer());if(data.length!==n)throw Error('Неполный индекс MP4');return data};
    exact=await progressiveTiming(await source.getSize(),readIndex,videoTrack.id);
