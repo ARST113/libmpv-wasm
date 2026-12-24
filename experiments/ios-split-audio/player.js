@@ -130,7 +130,7 @@ async function start(){
  state.textContent='Читаю дорожки…';
  // This session exclusively handles one title at a time; stop old work before exposing new state.
  const loadId=++sourceId;splitting=false;pending=true;++videoId;v.pause();stopAudio();input?.dispose();input=null;drift=[];s=clean();if(sampleBlobURL){v.removeAttribute('src');v.load();URL.revokeObjectURL(sampleBlobURL);sampleBlobURL=''}
- await unlock();if(loadId!==sourceId)return;
+ await unlock();if(loadId!==sourceId)return;worklet.port.postMessage({type:'reset',epoch:++audioId});
  const url=new URL($('#url').value||defaultFile,location.href);
  if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error('Нужен HTTP(S) URL без логина/пароля в строке');
  if(location.protocol==='https:'&&url.protocol==='http:')throw Error('Смешанный HTTP/HTTPS заблокирует Safari');

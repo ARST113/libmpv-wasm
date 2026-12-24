@@ -4,7 +4,7 @@ class SplitPCM extends AudioWorkletProcessor {
     super(); this.epoch=0; this.q=[]; this.init=false; this.anchor=null; this.blocks=0;
     this.win=[]; this.n=0; this.under=0; this.hard=0; this.peak=0; this.outpts=null; this.maxQueue=0; this.audioTime=0;
     this.port.onmessage=({data:d})=>{
-      if(d.type==='clear'){this.epoch=d.epoch;this.q=[];this.init=false;this.anchor=null;this.outpts=null;return}
+      if(d.type==='clear'||d.type==='reset'){this.epoch=d.epoch;this.q=[];this.init=false;this.anchor=null;this.outpts=null;if(d.type==='reset'){this.blocks=0;this.win=[];this.n=0;this.under=0;this.hard=0;this.peak=0;this.maxQueue=0;this.audioTime=0;}return}
       if(d.epoch!==this.epoch)return;
       if(d.type==='anchor')this.anchor=d;
       if(d.type==='data'&&this.q.length<180){this.q.push(d);this.maxQueue=Math.max(this.maxQueue,this.q.length)}
