@@ -44,6 +44,26 @@ try:
         js('window.spike.seek(20.24);return true');check('seek-forward',lambda r:not r['paused'] and 21<r['position']<30)
         js('window.spike.seek(4.44);return true');r=check('seek-backward',lambda r:not r['paused'] and 6<r['position']<15)
         assert r['driftMs']['p95']<50 and r['peak']>.001
+    # Probe HEVC honestly: a simulator may have no matching video decoder. If it advertises one, require real frames.
+    cmd(root+'/url',{'url':'http://127.0.0.1:8765/'})
+    js("document.querySelector('#url').value='http://127.0.0.1:8765/test-hevc-eac3.mp4';return true");click('#start')
+    limit=time.monotonic()+35;h=None
+    while time.monotonic()<limit:
+        h=report()
+        if h and (h['error'] or h['pcmRendered']>48000 and h['position']>1.5):break
+        time.sleep(.25)
+    history.append({'event':'HEVC-capability','report':h});save()
+    assert h and (h['pcmRendered']>48000 and h['position']>1.5 and h['frames']!=0 or 'Нет MSE для' in (h['error'] or '')),h
+    cmd(root+'/url',{'url':'http://127.0.0.1:8765/?test=1&fixture=mkv'});click('#start')
+    check('pre-stall',lambda r:r['position']>2 and r['pcmRendered']>30000,45)
+    js("window.realWaiting=0;spike.media.addEventListener('waiting',()=>window.realWaiting++);spike.holdVideoFeed(15000);return true")
+    limit=time.monotonic()+23
+    while not js("return window.realWaiting>0") and time.monotonic()<limit:time.sleep(.1)
+    assert js("return window.realWaiting>0"),'Native media element did not report waiting'
+    time.sleep(.35); sa=report();time.sleep(.35);sb=report()
+    assert abs(sa['position']-sb['position'])<.025 and abs(sa['pcmRendered']-sb['pcmRendered'])<300,(sa,sb)
+    history.append({'event':'genuine-stall','report':sb});save()
+    check('recover-after-stall',lambda r:r['position']>sb['position']+.8 and r['pcmRendered']>sb['pcmRendered']+11000,24)
     if os.environ.get('SOAK_SECONDS'):
         length=int(os.environ['SOAK_SECONDS']);cmd(root+'/url',{'url':'http://127.0.0.1:8765/'})
         js("document.querySelector('#url').value='http://127.0.0.1:8765/long-ac3.mp4';return true");click('#start')

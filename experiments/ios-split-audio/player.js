@@ -1,10 +1,11 @@
+import {progressiveTiming,exactMux} from './iso-timing.js';
 import {Input,UrlSource,MP4,MATROSKA,EncodedPacketSink,EncodedVideoPacketSource,AudioSampleSink,Output,Mp4OutputFormat,NullTarget} from 'mediabunny';
 const $=s=>document.querySelector(s),v=$('#v'),state=$('#state'), sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const q=new URLSearchParams(location.search), fixture=q.get('fixture')==='mkv'?'test-eac3.mkv':'test-ac3.mp4';
 const defaultFile=new URL(fixture,location.href).href;
 let input, videoTrack, audioTrack, mime, config, ctx, worklet, outSource, videoId=0, audioId=0,
     base=0,duration=0, minPts=0, blob='',splitting=false, pending=false, frame=null, frameToken=0, sourceId=0;
-let drift=[],holdUntil=0; const clean=()=>({mode:null,source:null,codec:null,audio:null,audioTracks:[],audioCodecNative:null,range206:0,
+let drift=[],holdUntil=0,exact=null; const clean=()=>({mode:null,source:null,codec:null,audio:null,audioTracks:[],audioCodecNative:null,range206:0,
  segments:0,packets:0,videoBytes:0,pcmDecoded:0,pcmRendered:0,underFrames:0,peak:0,hardResyncs:0,epochResets:0,
  queueBlocks:0,maxQueue:0,driftMs:null,clock:null,remoteHint:false,error:null});
 let s=clean();
@@ -75,8 +76,8 @@ async function videoPump(id,start,codec,M){
  let bytes=[], mp4,boot=true,inFlight=0,gate=true; const managed=M===window.ManagedMediaSource;
  ms.addEventListener('startstreaming',()=>{gate=true});ms.addEventListener('endstreaming',()=>{gate=false});
  const add=b=>{bytes.push(b.slice());inFlight+=b.byteLength;if(inFlight>48*1024*1024)throw Error('Слишком большой видеофрагмент')};
- const target=new NullTarget();mp4=new Output({format:new Mp4OutputFormat({fastStart:'fragmented',minimumFragmentDuration:1,onFtyp:add,onMoov:add,onMoof:add,onMdat:add}),target});
- const src=new EncodedVideoPacketSource(codec);mp4.addVideoTrack(src);await mp4.start();
+ let strict=null,src; const target=new NullTarget();if(exact){strict=exactMux(exact,key,add);s.videoMux='copy STTS/CTTS';}else{ s.videoMux='demux decode order';mp4=new Output({format:new Mp4OutputFormat({fastStart:'fragmented',minimumFragmentDuration:1,onFtyp:add,onMoov:add,onMoof:add,onMdat:add}),target});
+ src=new EncodedVideoPacketSource(codec);mp4.addVideoTrack(src);await mp4.start();}
  let localSeek=Math.max(0,start-key.timestamp),mapped=false;
  async function drain(){
    for(const chunk of bytes.splice(0)){
@@ -85,7 +86,7 @@ async function videoPump(id,start,codec,M){
     let up=waitEvent(sb,'updateend');sb.appendBuffer(chunk);await up;inFlight-=chunk.length;
     if(String.fromCharCode(...chunk.slice(4,8))==='mdat')s.segments++;
    }
-   if(boot&&!mapped&&v.buffered.length){const localOrigin=v.buffered.start(0);base=key.timestamp-localOrigin;localSeek=Math.max(0,start-base);mapped=true;ms.duration=Math.max(.01,duration-base);}
+   if(boot&&!mapped&&v.buffered.length){const localOrigin=v.buffered.start(0);base=strict?strict.mediaBase:key.timestamp-localOrigin;localSeek=Math.max(0,start-base);mapped=true;ms.duration=Math.max(.01,duration-base);}
    if(boot&&v.buffered.length&&v.buffered.end(v.buffered.length-1)>localSeek+.045){
     boot=false;v.currentTime=localSeek;pending=false;state.textContent='Видео в браузере, звук через WASM';await v.play();watchFrames();if(!v.paused)beginAudio();
    }
@@ -98,11 +99,11 @@ async function videoPump(id,start,codec,M){
    if(boot && pkt.timestamp-start>35)throw Error('Слишком длинная группа кадров для первого фрагмента');
    while(!boot && id===videoId && (performance.now()<holdUntil || pkt.timestamp>now()+8 || (managed&&!gate&&v.buffered.length&&v.buffered.end(v.buffered.length-1)-v.currentTime>2)))await sleep(25);
    if(id!==videoId)break;
-   const packet=pkt.clone({timestamp:pkt.timestamp-key.timestamp});await src.add(packet,i++===0?{decoderConfig:config}:undefined);
+   if(strict){strict.add(pkt)}else{const packet=pkt.clone({timestamp:pkt.timestamp-key.timestamp});await src.add(packet,i++===0?{decoderConfig:config}:undefined)}
    s.packets++;s.videoBytes+=pkt.byteLength;await drain();
   }
-  if(id===videoId){await mp4.finalize();await drain();if(boot)throw Error('Нет начального буфера для выбранной позиции');if(ms.readyState==='open')ms.endOfStream();}
- }finally{if(id!==videoId&&mp4.state!=='finalized'&&mp4.state!=='canceled')await mp4.cancel().catch(()=>{});}
+  if(id===videoId){if(strict)strict.finish();else await mp4.finalize();await drain();if(boot)throw Error('Нет начального буфера для выбранной позиции');if(ms.readyState==='open')ms.endOfStream();}
+ }finally{if(mp4&&id!==videoId&&mp4.state!=='finalized'&&mp4.state!=='canceled')await mp4.cancel().catch(()=>{});}
 }
 async function seek(t){if(!splitting){v.currentTime=t;return}const id=++videoId;pending=true;stopAudio();v.pause();v.removeAttribute('src');v.load();if(blob){URL.revokeObjectURL(blob);blob=''}
  t=Math.max(minPts,Math.min(duration-.15,t));frame=null;const M=[window.ManagedMediaSource,window.MediaSource].find(m=>m?.isTypeSupported(mime));
@@ -117,7 +118,7 @@ async function start(){
  if(location.protocol==='https:'&&url.protocol==='http:')throw Error('Смешанный HTTP/HTTPS заблокирует Safari');
  s.remoteHint=url.origin!==location.origin;
  const fetchFn=async(resource,init)=>{const r=await fetch(resource,{...init,credentials:'same-origin',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('HTTP '+r.status);if(r.status!==206||!r.headers.get('Content-Range')){await r.body?.cancel();throw Error('Источник должен отдавать 206 и Content-Range (включая заголовки CORS).')}s.range206++;return r};
- const localIn=new Input({formats:[MP4,MATROSKA],source:new UrlSource(url,{maxCacheSize:8*1024*1024,parallelism:1,fetchFn,getRetryDelay:()=>null})});input=localIn;
+ const source=new UrlSource(url,{maxCacheSize:8*1024*1024,parallelism:1,fetchFn,getRetryDelay:()=>null}); const localIn=new Input({formats:[MP4,MATROSKA],source});input=localIn;exact=null;
  videoTrack=await localIn.getPrimaryVideoTrack();const ats=await localIn.getAudioTracks();if(loadId!==sourceId)return;
  s.audioTracks=await Promise.all(ats.map(t=>t.getCodec()));audioTrack=ats[s.audioTracks.findIndex(c=>c==='ac3'||c==='eac3')];if(!videoTrack||!audioTrack)throw Error('Нужны видеодорожка и AC-3 или E-AC-3; аудио: '+s.audioTracks.join(', '));
  const codec=await videoTrack.getCodec();if(!['avc','hevc'].includes(codec))throw Error('Нет видеопути для '+codec);config=await videoTrack.getDecoderConfig();
@@ -127,7 +128,13 @@ async function start(){
  if($('#mode').value==='auto'&&format===MP4&&s.audioCodecNative){
    try{s.mode='native';base=0;pending=false;v.muted=false;v.src=url.href;await v.play();state.textContent='Обычный плеер';return}catch{v.muted=true}
  }
- const {registerAc3Decoder}=await import('@mediabunny/ac3');registerAc3Decoder();s.mode='native-video + wasm-pcm';splitting=true;await seek(minPts);
+ if(format===MP4){
+   const readIndex=async(o,n)=>{const end=o+n-1,r=await fetchFn(url,{headers:{Range:'bytes='+o+'-'+end}});const cr=r.headers.get('Content-Range');
+    if(!cr.startsWith('bytes '+o+'-'+end+'/')||Number(r.headers.get('Content-Length')||n)!==n){await r.body?.cancel();throw Error('Источник проигнорировал пределы Range при чтении индекса');}
+    const data=new Uint8Array(await r.arrayBuffer());if(data.length!==n)throw Error('Неполный индекс MP4');return data};
+   exact=await progressiveTiming(await source.getSize(),readIndex,videoTrack.id);
+  }
+  const {registerAc3Decoder}=await import('@mediabunny/ac3');registerAc3Decoder();s.mode='native-video + wasm-pcm';splitting=true;await seek(minPts);
 }
 v.addEventListener('playing',beginAudio);for(const ev of ['pause','waiting','seeking','ended'])v.addEventListener(ev,()=>{if(splitting)stopAudio()});
 v.addEventListener('seeked',()=>{if(splitting&&!v.paused)beginAudio()});

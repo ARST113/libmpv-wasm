@@ -22,16 +22,18 @@ jobs:
         with: {node-version: 24}
       - run: sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg
       - run: npm ci --ignore-scripts && node scripts/build.mjs && bash scripts/fixtures.sh
-      - run: node scripts/packet-proof.mjs public/test-ac3.mp4 public/test-eac3.mkv
+      - run: node scripts/packet-proof.mjs public/test-eac3.mkv && node scripts/strict-iso-proof.mjs public/test-ac3.mp4 public/test-hevc-eac3.mp4 && node scripts/ground-truth.mjs public/test-ac3.mp4 public/test-eac3.mkv
       - run: |
           node scripts/serve.mjs > /tmp/ios-spike-http.log 2>&1 &
-          CHROMIUM="$(command -v google-chrome)" node scripts/chromium.mjs
+          export CHROMIUM="$(command -v google-chrome)"
+          node scripts/chromium.mjs && node scripts/local-stress.mjs
       - if: always()
         uses: actions/upload-artifact@v4
         with:
           name: chromium-and-fixtures
           path: |
             experiments/ios-split-audio/report-chromium-*.json
+            experiments/ios-split-audio/report-stall.json
             experiments/ios-split-audio/public/test-*.*
   ios:
     runs-on: macos-15

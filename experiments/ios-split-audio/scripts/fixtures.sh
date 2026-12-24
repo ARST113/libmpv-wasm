@@ -7,3 +7,6 @@ for spec in 'ac3 mp4' 'eac3 mkv'; do
   read -r codec ext <<< "$spec"
   ffmpeg -y -hide_banner -loglevel error -f lavfi -i "testsrc2=size=320x180:rate=25" -stream_loop -1 -i fixture/camera-shutter.oga -map 0:v:0 -map 1:a:0 -t "$seconds" -c:v libx264 -preset veryfast -pix_fmt yuv420p -g 50 -keyint_min 50 -sc_threshold 0 -bf 2 -c:a "$codec" -b:a 192k -ar 48000 -ac 2 -metadata title="Split audio test; shutter: horsthorstensen, CC BY-SA 3.0" "public/test-$codec.$ext"
 done
+
+# Original HEVC with B-frames tests exact ISO decode timing independently of this browser's HEVC access.
+ffmpeg -y -hide_banner -loglevel error -f lavfi -i "testsrc2=size=320x180:rate=25" -stream_loop -1 -i fixture/camera-shutter.oga -map 0:v:0 -map 1:a:0 -t "$seconds" -c:v libx265 -preset ultrafast -x265-params 'pools=none:frame-threads=2:log-level=error:keyint=50:min-keyint=50:scenecut=0' -tag:v hvc1 -c:a eac3 -ac 2 -ar 48000 -b:a 192k public/test-hevc-eac3.mp4
