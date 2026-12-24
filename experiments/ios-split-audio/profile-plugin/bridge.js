@@ -6,7 +6,8 @@
  if(!ios||!safari)return;
  const root=location.origin, assetBase=new URL('.',document.currentScript?.src||new URL('/lampac-js/uploads/ios-torrent-lab-v1-bridge.js',root).href);
  if(assetBase.origin!==root||assetBase.protocol!=='https:'||location.protocol!=='https:')return;
- const asset=(name)=>new URL(name,assetBase).href;
+ const release=new URL(document.currentScript?.src||assetBase.href).searchParams.get('v');
+ const asset=(name)=>{const u=new URL(name,assetBase);if(release&&/^[0-9-]{1,30}$/.test(release))u.searchParams.set('v',release);return u.href};
  const version='ios-torrent-lab-v1';
  const workerParts=/* generated worker part list */ [];
  if(window.__iosTorrentLabInstalled)return;
