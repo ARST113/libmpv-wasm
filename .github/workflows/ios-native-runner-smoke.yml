@@ -1,0 +1,48 @@
+name: iOS Simulator smoke on alternate standard runner
+on:
+  push:
+    branches: ['spike/ios-native-video-wasm-audio']
+    paths: ['.github/workflows/ios-native-runner-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: experiments/ios-split-audio
+jobs:
+  safari-smoke:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - name: Runtime and available physical-simulator pairs
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devices available -j > /tmp/spike-devices.json
+      - name: Scoped legal test assets
+        run: |
+          set -e
+          npm ci --ignore-scripts && npm run build
+          command -v ffmpeg >/dev/null || brew install ffmpeg
+          bash scripts/fixtures.sh
+      - name: Exercise actual Mobile Safari; rapid alternative to the full 30-minute soak
+        run: |
+          set -euo pipefail
+          export UDID="$(python3 -c 'import json; d=json.load(open("/tmp/spike-devices.json"))["devices"]; print(next(x["udid"] for r in sorted(d,reverse=True) if ".iOS-" in r for x in d[r] if x["isAvailable"] and "iPhone" in x["name"]))')"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          sudo safaridriver --enable
+          safaridriver --port 4444 > safari.log 2>&1 &
+          node scripts/serve.mjs > server.log 2>&1 &
+          python3 scripts/ios.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-alternate-smoke
+          path: |
+            experiments/ios-split-audio/report-ios.json
+            experiments/ios-split-audio/safari.log
+            experiments/ios-split-audio/server.log
