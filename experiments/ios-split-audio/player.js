@@ -1,3 +1,4 @@
+import {makeRangeFetch} from './isolated-range.js';
 import {progressiveTiming,exactMux} from './iso-timing.js';
 import {Input,UrlSource,MP4,MATROSKA,EncodedPacketSink,EncodedVideoPacketSource,AudioSampleSink,Output,Mp4OutputFormat,NullTarget} from 'mediabunny';
 const $=s=>document.querySelector(s),v=$('#v'),state=$('#state'), sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -117,7 +118,7 @@ async function start(){
  if(!['http:','https:'].includes(url.protocol)||url.username||url.password)throw Error('Нужен HTTP(S) URL без логина/пароля в строке');
  if(location.protocol==='https:'&&url.protocol==='http:')throw Error('Смешанный HTTP/HTTPS заблокирует Safari');
  s.remoteHint=url.origin!==location.origin;
- const fetchFn=async(resource,init)=>{const r=await fetch(resource,{...init,credentials:'same-origin',referrerPolicy:'no-referrer'});if(!r.ok)throw Error('HTTP '+r.status);if(r.status!==206||!r.headers.get('Content-Range')){await r.body?.cancel();throw Error('Источник должен отдавать 206 и Content-Range (включая заголовки CORS).')}s.range206++;return r};
+ const fetchFn=makeRangeFetch(derived=>{s.range206++;if(derived)s.headValidatedRanges=(s.headValidatedRanges||0)+1;});
  const source=new UrlSource(url,{maxCacheSize:8*1024*1024,parallelism:1,fetchFn,getRetryDelay:()=>null}); const localIn=new Input({formats:[MP4,MATROSKA],source});input=localIn;exact=null;
  videoTrack=await localIn.getPrimaryVideoTrack();const ats=await localIn.getAudioTracks();if(loadId!==sourceId)return;
  s.audioTracks=await Promise.all(ats.map(t=>t.getCodec()));audioTrack=ats[s.audioTracks.findIndex(c=>c==='ac3'||c==='eac3')];if(!videoTrack||!audioTrack)throw Error('Нужны видеодорожка и AC-3 или E-AC-3; аудио: '+s.audioTracks.join(', '));
@@ -140,5 +141,6 @@ v.addEventListener('playing',beginAudio);for(const ev of ['pause','waiting','see
 v.addEventListener('seeked',()=>{if(splitting&&!v.paused)beginAudio()});
 $('#start').onclick=()=>start().catch(fail);$('#pause').onclick=()=>v.paused?v.play().catch(fail):v.pause();$('#seek').onchange=()=>seek(+$('#seek').value).catch(fail);
 window.addEventListener('message',e=>{if(e.origin===location.origin && e.source===parent&& e.data?.type==='split-source')$('#url').value=e.data.url;});
+if(parent!==window)parent.postMessage({type:'split-ready'},location.origin);
 setInterval(()=>{clock();if(!$('#seek').matches(':focus'))$('#seek').value=now();$('#stats').textContent=JSON.stringify(report(),null,2)},200);
 window.spike={report,seek,holdVideoFeed:ms=>{if(location.hostname==='127.0.0.1'&&q.get('test')==='1')holdUntil=performance.now()+Math.max(0,Math.min(30000,ms))},pause:()=>v.pause(),resume:()=>v.play(),media:v};

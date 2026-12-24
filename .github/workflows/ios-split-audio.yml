@@ -7,7 +7,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: safari-split-${{ github.ref }}
+  group: safari-split-${{ github.sha }}
   cancel-in-progress: true
 defaults:
   run:
@@ -15,18 +15,30 @@ defaults:
 jobs:
   browser-proof:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: {node-version: 24}
       - run: sudo apt-get -qq update && sudo apt-get -qq install -y ffmpeg
       - run: npm ci --ignore-scripts && node scripts/build.mjs && bash scripts/fixtures.sh
+      - run: node scripts/test-range.mjs
       - run: node scripts/packet-proof.mjs public/test-eac3.mkv && node scripts/strict-iso-proof.mjs public/test-ac3.mp4 public/test-hevc-eac3.mp4 && node scripts/ground-truth.mjs public/test-ac3.mp4 public/test-eac3.mkv
       - run: |
           node scripts/serve.mjs > /tmp/ios-spike-http.log 2>&1 &
           export CHROMIUM="$(command -v google-chrome)"
           node scripts/chromium.mjs && node scripts/local-stress.mjs
+      - name: Original user Lampa sources and stock TorrServer (temporary isolated profile)
+        run: |
+          set -euo pipefail
+          base="$(mktemp -d)"
+          git clone -q --no-checkout https://github.com/ARST113/lampa-source "$base/lampa"
+          git -C "$base/lampa" checkout --quiet --detach 6e34dabf768e21a135fd7733228dbd1d004e31e0
+          (cd "$base/lampa"; npm install --ignore-scripts --legacy-peer-deps --no-audit --no-fund; printf '\nexports.isolatedTestBuild=series(merge);\n' >> gulpfile.js; ./node_modules/.bin/gulp isolatedTestBuild; test -s dest/app.js)
+          curl -fsSL --retry 2 -o "$base/TorrServer" https://github.com/YouROK/TorrServer/releases/download/MatriX.152/TorrServer-linux-amd64
+          echo "0bb8209079ce8a4babe0ff07f3b92cea01bfe93c8741ecdc1b62d6e250e457bb  $base/TorrServer" | sha256sum --check
+          chmod 700 "$base/TorrServer"
+          TORRSERVER="$base/TorrServer" LAMPA_SOURCE="$base/lampa" CHROMIUM="$(command -v google-chrome)" bash scripts/local-integration.sh
       - if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -34,6 +46,7 @@ jobs:
           path: |
             experiments/ios-split-audio/report-chromium-*.json
             experiments/ios-split-audio/report-stall.json
+            experiments/ios-split-audio/report-own-frontend-local-torrserver.json
             experiments/ios-split-audio/public/test-*.*
   ios:
     runs-on: macos-15
@@ -61,6 +74,8 @@ jobs:
           xcrun simctl list devices available -j > /tmp/devices.json
           export UDID="$(python3 -c 'import json; d=json.load(open("/tmp/devices.json"))["devices"]; print(next(x["udid"] for r in sorted(d,reverse=True) if ".iOS-" in r for x in d[r] if x["isAvailable"] and "iPhone" in x["name"]))')"
           echo "Simulator UDID: $UDID"
+          xcodebuild -version
+          xcrun simctl list runtimes
           xcrun simctl boot "$UDID" || true
           xcrun simctl bootstatus "$UDID" -b
           sudo safaridriver --enable

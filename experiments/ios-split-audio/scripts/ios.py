@@ -32,6 +32,22 @@ def check(name,condition,limit=25):
         time.sleep(.25)
     raise RuntimeError(name+': '+str(last))
 try:
+    # First prove this runtime can present an ordinary video without any MSE/WASM.
+    cmd(root+'/url',{'url':'http://127.0.0.1:8765/'})
+    js("""let v=document.querySelector('video');v.src='/test-h264-videoonly.mp4';v.muted=true;
+    const b=document.createElement('button');b.id='native-control';b.textContent='Control';b.onclick=()=>v.play().catch(e=>window.ctrlErr=String(e));document.body.prepend(b);
+    window.ctrlFrames=0;if(v.requestVideoFrameCallback)v.requestVideoFrameCallback(()=>window.ctrlFrames++);return true""")
+    click('#native-control');deadline=time.monotonic()+18
+    while time.monotonic()<deadline and not js("return document.querySelector('video').currentTime>.5"):time.sleep(.2)
+    ctrl=js("""const v=document.querySelector('video');return {position:v.currentTime,ready:v.readyState,width:v.videoWidth,error:window.ctrlErr||v.error?.message||null,
+        rvfc:window.ctrlFrames,userAgent:navigator.userAgent,managed:!!window.ManagedMediaSource}""")
+    history.append({'event':'native-h264-control','result':ctrl});save();assert ctrl['position']>.5 and ctrl['width']>0,ctrl
+    # Test the normal decoder path separately before forcing the experimental path.
+    for native_file in ['test-ac3.mp4','test-native-eac3.mp4']:
+        cmd(root+'/url',{'url':'http://127.0.0.1:8765/'})
+        js("document.querySelector('#mode').value='auto';document.querySelector('#url').value='http://127.0.0.1:8765/'+arguments[0];return true",[native_file]);click('#start')
+        result=check('native-first '+native_file,lambda r:r['position']>.8 and not r['paused'],40)
+        assert result['mode'] in ('native','native-video + wasm-pcm'),result
     for fixture in ['mp4','mkv']:
         cmd(root+'/url',{'url':'http://127.0.0.1:8765/?fixture='+fixture})
         end=time.monotonic()+15
