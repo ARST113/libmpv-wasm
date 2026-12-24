@@ -1,0 +1,23 @@
+{
+  "environment": "Original built Lampa + stock local Go TorrServer, HTTPS loopback, Linux Chromium iOS UA TEST only. No actual Mobile Safari, no live account data.",
+  "manualInstallUI": true,
+  "stored": true,
+  "persistedReload": true,
+  "actualTorrentFileList": false,
+  "actualLongPressMenu": false,
+  "realLampaSelectEvent": true,
+  "requestsBeforeStart": 0,
+  "playbackOK": false,
+  "timeoutHandled": true,
+  "playback": {
+    "codec": null,
+    "audio": null,
+    "mode": null,
+    "error": "Таймаут чтения метаданных потока",
+    "position": 0,
+    "pcmRendered": 0,
+    "range206": 0,
+    "peak": 0
+  },
+  "copyButton": true
+}
