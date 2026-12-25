@@ -1,0 +1,61 @@
+{
+  "environment": "Isolated Linux WebKit WPE; original Lampa build and real upstream Go TorrServer on loopback. NOT owner Flynet or iOS.",
+  "version": "27.2",
+  "appready": true,
+  "originalPlayerCreateEvents": 1,
+  "contract": {
+    "ui": true,
+    "preload": true,
+    "play": true,
+    "match": true,
+    "proto": "http:"
+  },
+  "playback": {
+    "mode": "native-video + wasm-pcm",
+    "source": "ManagedMediaSource",
+    "codec": "avc1.64000c",
+    "audio": "ac3",
+    "audioTracks": [
+      "ac3"
+    ],
+    "audioCodecNative": "probably",
+    "range206": 6,
+    "segments": 20,
+    "packets": 515,
+    "videoBytes": 633196,
+    "pcmDecoded": 297984,
+    "pcmRendered": 181248,
+    "underFrames": 4096,
+    "peak": 0.8363334536552429,
+    "hardResyncs": 0,
+    "epochResets": 12,
+    "queueBlocks": 25,
+    "maxQueue": 32,
+    "driftMs": {
+      "samples": 169,
+      "p50": 9.857435697878891,
+      "p95": 19.824001247824796,
+      "max": 20.933869556622355
+    },
+    "clock": "getOutputTimestamp",
+    "remoteHint": true,
+    "error": null,
+    "headValidatedRanges": 6,
+    "videoMux": "copy STTS/CTTS",
+    "position": 21.506362296000002,
+    "duration": 38,
+    "paused": false,
+    "ready": 4,
+    "contextRate": 44100,
+    "pageHeap": null,
+    "frames": 31,
+    "dropped": 0,
+    "buffered": [
+      [
+        20,
+        29.04
+      ]
+    ]
+  },
+  "codeRevision": "e51db16b0fea78ac1f32daddd10657d96ed5fb57"
+}

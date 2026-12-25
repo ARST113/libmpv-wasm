@@ -1,0 +1,58 @@
+name: iOS Simulator on standard Intel macOS
+on:
+  push:
+    branches: ['spike/ios-native-video-wasm-audio']
+    paths: ['.github/workflows/ios-intel-simulator.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: experiments/ios-split-audio
+jobs:
+  safari-intel:
+    # Standard x64 pool, independent of the two previously unassigned arm64 lanes.
+    # No concurrency cancellation. This is free on this public repository.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record actual runner and installed Xcode runtimes
+        run: |
+          set -euxo pipefail
+          uname -m
+          sw_vers
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devices available -j > /tmp/spike-devices.json
+      - uses: actions/setup-node@v4
+        with: {node-version: 24}
+      - name: Build checked source and scoped legal fixture media
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts && npm run build
+          command -v ffmpeg >/dev/null || brew install ffmpeg
+          bash scripts/fixtures.sh
+          node scripts/strict-iso-proof.mjs public/test-ac3.mp4 public/test-hevc-eac3.mp4
+          node scripts/ground-truth.mjs public/test-ac3.mp4 public/test-eac3.mkv
+      - name: Boot iPhone Simulator and exercise the real Mobile Safari driver
+        run: |
+          set -euo pipefail
+          export UDID="$(python3 -c 'import json; d=json.load(open("/tmp/spike-devices.json"))["devices"]; print(next(x["udid"] for r in sorted(d,reverse=True) if ".iOS-" in r for x in d[r] if x["isAvailable"] and "iPhone" in x["name"]))')"
+          xcrun simctl list runtimes
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl launch "$UDID" com.apple.mobilesafari
+          sudo safaridriver --enable
+          safaridriver --port 4444 > safari.log 2>&1 &
+          node scripts/serve.mjs > server.log 2>&1 &
+          python3 scripts/ios.py
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: intel-iphone-simulator-safari
+          path: |
+            experiments/ios-split-audio/report-ios.json
+            experiments/ios-split-audio/safari.log
+            experiments/ios-split-audio/server.log
+            /tmp/spike-devices.json

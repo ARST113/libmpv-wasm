@@ -1,0 +1,26 @@
+{
+  "name": "ios-split-audio",
+  "version": "1.0.0",
+  "description": "Native video + WASM Dolby audio proof for iOS Safari",
+  "main": "index.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "fixtures": "bash scripts/fixtures.sh",
+    "test": "node scripts/strict-iso-proof.mjs public/test-ac3.mp4 public/test-hevc-eac3.mp4 && node scripts/packet-proof.mjs public/test-eac3.mkv && node scripts/ground-truth.mjs public/test-ac3.mp4 public/test-eac3.mkv",
+    "serve": "node scripts/serve.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "GPL-3.0",
+  "type": "module",
+  "dependencies": {
+    "@mediabunny/ac3": "1.66.8",
+    "mediabunny": "1.66.8"
+  },
+  "devDependencies": {
+    "acorn": "8.15.0",
+    "esbuild": "0.28.2",
+    "playwright-core": "1.66.1"
+  },
+  "private": true
+}
